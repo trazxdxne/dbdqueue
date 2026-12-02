@@ -238,13 +238,14 @@ pub fn draw_floor_warning(f: &mut Frame, locale: crate::i18n::Locale, theme: &Th
 pub fn draw_header(f: &mut Frame, app: &App, theme: &Theme, area: Rect) {
     let active_sort_str = tr_sort(app.locale, app.sort);
     let mode_str = tr_mode(app.locale, app.mode);
-    let lock_str = if app.locked.is_empty() {
+    let active_locked = app.active_locked();
+    let lock_str = if active_locked.is_empty() {
         tr(app.locale, TextKey::LockNone).to_string()
     } else {
         format!(
             "{} ({})",
             tr(app.locale, TextKey::LockActive),
-            app.locked.len()
+            active_locked.len()
         )
     };
 
@@ -283,7 +284,7 @@ pub fn draw_header(f: &mut Frame, app: &App, theme: &Theme, area: Rect) {
         None
     };
 
-    let lock_val_style = if !app.locked.is_empty() {
+    let lock_val_style = if !active_locked.is_empty() {
         Style::default()
             .fg(theme.success)
             .add_modifier(Modifier::BOLD)

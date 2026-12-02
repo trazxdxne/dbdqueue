@@ -155,10 +155,12 @@ pub fn run_app(mut app: crate::app::App, config_path: PathBuf) -> io::Result<()>
     thread::spawn(move || {
         loop {
             let res = crate::api::fetch_queue_times_from(&api_url_bg);
+            // Retry sooner after a failure so a transient startup error self-heals
+            let delay = if res.is_ok() { 60 } else { 5 };
             if tx_api.send(AppEvent::ApiUpdate(res)).is_err() {
                 break;
             }
-            thread::sleep(Duration::from_secs(60));
+            thread::sleep(Duration::from_secs(delay));
         }
     });
 
