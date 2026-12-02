@@ -384,9 +384,20 @@ impl App {
         regions
     }
 
+    /// Locked regions that are currently enabled. Regions disabled by the
+    /// devs (e.g. London off-hours) are never counted as active locks.
+    pub fn active_locked(&self) -> HashSet<String> {
+        let disabled = api::get_disabled_aws_regions(&self.queues);
+        self.locked
+            .iter()
+            .filter(|code| !disabled.contains(code.as_str()))
+            .cloned()
+            .collect()
+    }
+
     pub fn open_lock_modal(&mut self) {
         self.show_lock_modal = true;
-        let mut sel: Vec<String> = self.locked.iter().cloned().collect();
+        let mut sel: Vec<String> = self.active_locked().into_iter().collect();
         sel.sort();
         self.lock_modal_selected = sel;
         self.lock_modal_cursor = 0;
@@ -493,7 +504,14 @@ impl App {
 
     pub fn apply_lock_modal(&mut self) -> AppAction {
         self.show_lock_modal = false;
-        AppAction::ApplyLocks(self.lock_modal_selected.clone())
+        let disabled = api::get_disabled_aws_regions(&self.queues);
+        let selected = self
+            .lock_modal_selected
+            .iter()
+            .filter(|code| !disabled.contains(code.as_str()))
+            .cloned()
+            .collect();
+        AppAction::ApplyLocks(selected)
     }
 
     pub fn cancel_lock_modal(&mut self) {
@@ -1624,6 +1642,30 @@ mod tests {
 
         app.handle_page_up();
         assert_eq!(app.lock_modal_cursor, 0);
+    }
+
+    #[test]
+    fn test_disabled_region_not_counted_as_active_lock() {
+        let mut app = make_test_app();
+        app.locked = ["eu-west-2", "eu-central-1"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        app.queues = vec![
+            RegionQueueData::new("[GB]", "London", "Standard", "—", "—"),
+            RegionQueueData::new("[DE]", "Frankfurt", "Standard", "10s", "5s"),
+        ];
+        assert_eq!(app.active_locked().len(), 1);
+        assert!(app.active_locked().contains("eu-central-1"));
+
+        app.open_lock_modal();
+        assert_eq!(app.lock_modal_selected, vec!["eu-central-1".to_string()]);
+
+        app.lock_modal_selected.push("eu-west-2".to_string());
+        match app.apply_lock_modal() {
+            AppAction::ApplyLocks(v) => assert_eq!(v, vec!["eu-central-1".to_string()]),
+            other => panic!("unexpected action: {:?}", other),
+        }
     }
 
     #[test]
