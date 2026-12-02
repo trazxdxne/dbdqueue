@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.3] - 2026-12-02
+
+### Fixed
+- Transient connection errors (e.g. cold start) no longer show "Error connecting to API" until manual refresh: requests are retried up to 3 times and failed background fetches are re-polled after 5s.
+- Regions disabled by the devs (e.g. London off-hours) are no longer counted as active locks in the header or kept selected in the Region Locker modal.
+
 ## [0.10.2] - 2026-11-26
 
 ### Added
