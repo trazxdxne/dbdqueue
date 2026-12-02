@@ -371,13 +371,15 @@ const RETRY_BASE_DELAY_MS: u64 = 500;
 
 /// Retries transient failures (transport errors such as cold DNS/TLS at startup,
 /// and 5xx responses) with a short linear backoff. 4xx errors are returned at once.
-fn call_with_retry<F>(mut request: F) -> Result<ureq::Response, ureq::Error>
-where
-    F: FnMut() -> Result<ureq::Response, ureq::Error>,
-{
+fn get_with_retry(agent: &ureq::Agent, url: &str, accept: &str) -> Result<ureq::Response, String> {
     let mut attempt = 1;
     loop {
-        match request() {
+        match agent
+            .get(url)
+            .set("User-Agent", "curl/8.7.1")
+            .set("Accept", accept)
+            .call()
+        {
             Ok(resp) => return Ok(resp),
             Err(e) => {
                 let transient = match &e {
@@ -385,7 +387,7 @@ where
                     ureq::Error::Status(code, _) => *code >= 500,
                 };
                 if !transient || attempt >= MAX_REQUEST_ATTEMPTS {
-                    return Err(e);
+                    return Err(e.to_string());
                 }
                 std::thread::sleep(std::time::Duration::from_millis(
                     RETRY_BASE_DELAY_MS * u64::from(attempt),
@@ -407,14 +409,8 @@ pub fn fetch_queue_times_from(url: &str) -> Result<(Vec<RegionQueueData>, i64), 
         .try_proxy_from_env(true)
         .build();
 
-    let resp = call_with_retry(|| {
-        agent
-            .get(url)
-            .set("User-Agent", "curl/8.7.1")
-            .set("Accept", "application/json, text/plain, */*")
-            .call()
-    })
-    .map_err(|e| format!("Error connecting to API: {}", e))?;
+    let resp = get_with_retry(&agent, url, "application/json, text/plain, */*")
+        .map_err(|e| format!("Error connecting to API: {}", e))?;
 
     let status = resp.status();
     let body = resp
