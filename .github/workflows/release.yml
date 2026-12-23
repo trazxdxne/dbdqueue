@@ -4,6 +4,11 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_call:
+    inputs:
+      tag_name:
+        type: string
+        required: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -39,6 +44,8 @@ jobs:
     steps:
       - name: Checkout source code
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag_name || github.ref }}
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -86,6 +93,8 @@ jobs:
     steps:
       - name: Checkout source code
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag_name || github.ref }}
 
       - name: Download all build artifacts
         uses: actions/download-artifact@v4
@@ -102,9 +111,11 @@ jobs:
           cat SHA256SUMS.txt
 
       - name: Extract Release Notes
+        if: ${{ inputs.tag_name == '' }}
         id: changelog
         run: |
-          VERSION=${GITHUB_REF#refs/tags/v}
+          TAG="${{ inputs.tag_name || github.ref_name }}"
+          VERSION="${TAG#v}"
           echo "## Dead By Queue v$VERSION" > release_notes.md
           echo "" >> release_notes.md
           awk -v ver="$VERSION" '
@@ -119,7 +130,7 @@ jobs:
 
       - name: Clean up obsolete legacy release assets
         run: |
-          TAG="${GITHUB_REF#refs/tags/}"
+          TAG="${{ inputs.tag_name || github.ref_name }}"
           echo "Cleaning obsolete assets for $TAG..."
           for file in dbdqueue-linux-aarch64 dbdqueue-linux-x86_64 dbdqueue-windows-x64.exe install.ps1 install.sh; do
             gh release delete-asset "$TAG" "$file" --repo "$GITHUB_REPOSITORY" --yes 2>/dev/null || true
@@ -128,10 +139,21 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish GitHub Release
+        if: ${{ inputs.tag_name == '' }}
         uses: softprops/action-gh-release@v2
         with:
           files: |
             release-assets/*
           body_path: release_notes.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload Release Assets
+        if: ${{ inputs.tag_name != '' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag_name }}
+          files: |
+            release-assets/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
