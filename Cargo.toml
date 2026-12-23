@@ -1,6 +1,6 @@
 [package]
 name = "dbdqueue"
-version = "0.10.3"
+version = "26.1223.62"
 edition = "2024"
 description = "Terminal queue times viewer and matchmaking region locker for Dead by Daylight"
 license = "MIT"
