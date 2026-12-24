@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Builds the Dead By Queue release binary and records a fresh demo GIF using Charmbracelet VHS.
 
@@ -64,9 +64,14 @@ if ($missingTools.Count -gt 0) {
     }
 
     if ($shouldInstall) {
+        $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
         foreach ($toolId in $missingTools) {
             Write-Host "==> Installing $toolId via winget..." -ForegroundColor Cyan
-            winget install --id $toolId -e --accept-package-agreements --accept-source-agreements
+            $wingetArgs = @("install", "--id", $toolId, "-e", "--accept-package-agreements", "--accept-source-agreements")
+            if ($isAdmin) {
+                $wingetArgs += @("--scope", "machine")
+            }
+            & winget @wingetArgs
             if ($LASTEXITCODE -ne 0) {
                 Write-Warning "Installation of $toolId exited with code $LASTEXITCODE."
             }
@@ -119,11 +124,42 @@ if (-not (Test-Path $tapePath)) {
 
 Write-Host "`n==> Recording terminal demo using VHS..." -ForegroundColor Cyan
 Write-Host "    Tape: assets/demo.tape" -ForegroundColor DarkGray
-vhs "assets/demo.tape"
 
-if ($LASTEXITCODE -ne 0) {
-    Write-Error "VHS recording failed with exit code $LASTEXITCODE."
-    exit $LASTEXITCODE
+$origAppData = $env:APPDATA
+$demoRoot = Join-Path ([System.IO.Path]::GetTempPath()) "dbdq-demo-$PID"
+$demoConfigDir = Join-Path $demoRoot "dbdqueue"
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
+try {
+    New-Item -ItemType Directory -Force -Path $demoConfigDir | Out-Null
+    $demoConfig = @(
+        'locked = ["eu-central-1"]',
+        'sort = "killer"',
+        'mode = "standard"',
+        'time_format = "exact"',
+        'lang = "en"'
+    ) -join "`n"
+    [System.IO.File]::WriteAllText((Join-Path $demoConfigDir "config.toml"), "$demoConfig`n", $utf8NoBom)
+
+    $existingCache = Join-Path $origAppData "dbdqueue\cache.json"
+    if (Test-Path $existingCache) {
+        Copy-Item $existingCache (Join-Path $demoConfigDir "cache.json") -Force
+    }
+
+    $env:APPDATA = $demoRoot
+    Write-Host "    Isolated APPDATA: $demoRoot" -ForegroundColor DarkGray
+    vhs "assets/demo.tape"
+    $vhsExit = $LASTEXITCODE
+} finally {
+    $env:APPDATA = $origAppData
+    if (Test-Path $demoRoot) {
+        Remove-Item -Path $demoRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+if ($vhsExit -ne 0) {
+    Write-Error "VHS recording failed with exit code $vhsExit."
+    exit $vhsExit
 }
 
 $outputPath = Join-Path $RepoRoot "assets\demo.gif"

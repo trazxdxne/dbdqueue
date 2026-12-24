@@ -13,7 +13,7 @@
 Терминальный просмотр очередей, задержки до серверов AWS и блокировка регионов для Dead by Daylight на Rust (`ratatui`).
 
 <p align="center">
-  <img src="assets/dashboard.svg" alt="Dead By Queue TUI" width="100%">
+  <img src="assets/demo.gif" alt="Dead By Queue TUI" width="100%">
 </p>
 
 > Неофициальная утилита на базе публичного API `deadbyqueue.com`. Не связана с Behaviour Interactive, AWS или `deadbyqueue.com`. Блокировка регионов изменяет только локальный файл `hosts`. См. [LICENSE](LICENSE).

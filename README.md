@@ -13,7 +13,7 @@
 Terminal queue viewer, AWS latency monitor, and region locker for Dead by Daylight, written in Rust with `ratatui`.
 
 <p align="center">
-  <img src="assets/dashboard.svg" alt="Dead By Queue TUI" width="100%">
+  <img src="assets/demo.gif" alt="Dead By Queue TUI" width="100%">
 </p>
 
 > Unofficial community tool using the public `deadbyqueue.com` API. Not affiliated with Behaviour Interactive, AWS, or `deadbyqueue.com`. Region locking only modifies your local `hosts` file. See [LICENSE](LICENSE).
